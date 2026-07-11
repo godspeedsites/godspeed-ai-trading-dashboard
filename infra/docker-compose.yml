@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: godspeed
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  fastapi-core:
+    build:
+      context: ../apps/fastapi-core
+    env_file:
+      - path: ../apps/fastapi-core/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/godspeed
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  graphql-gateway:
+    build:
+      context: ../apps/graphql-gateway
+    env_file:
+      - path: ../apps/graphql-gateway/.env
+        required: false
+    environment:
+      PORT: 4000
+      FASTAPI_CORE_URL: http://fastapi-core:8000
+    ports:
+      - "4000:4000"
+    depends_on:
+      - fastapi-core
+
+  next-web:
+    build:
+      context: ../apps/next-web
+    env_file:
+      - path: ../apps/next-web/.env
+        required: false
+    environment:
+      GRAPHQL_GATEWAY_URL: http://graphql-gateway:4000/graphql
+    ports:
+      - "3000:3000"
+    depends_on:
+      - graphql-gateway
+
+  etl-worker:
+    build:
+      context: ../apps/etl-worker
+    env_file:
+      - path: ../apps/etl-worker/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/godspeed
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  ai-service:
+    build:
+      context: ../apps/ai-service
+    env_file:
+      - path: ../apps/ai-service/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/godspeed
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

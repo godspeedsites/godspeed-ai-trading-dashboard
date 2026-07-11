@@ -1,0 +1,19 @@
+# Node
+node_modules/
+dist/
+.next/
+next-env.d.ts
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Env files
+.env
+.env.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
